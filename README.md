@@ -1,55 +1,82 @@
-# AI Meal Planner App
+# 🍴 AI Meal Planner
 
-This project is a meal planning app that generates personalized meal plans based on a user's caloric needs and food
-preferences.
-It uses Llama-3 70B through Groq API to generate creative meal ideas using ingredients selected by the algorithm.
+**Your body's numbers in, a full day of dishes out: exact calorie math picks the ingredients, Llama-3.3 70B turns them into meals you'd actually want to eat.**
 
-### Try the app [here](https://ai-meal-planner.streamlit.app)
+[![CI](https://github.com/myselfshravan/AI-Meal-Planner/actions/workflows/ci.yml/badge.svg)](https://github.com/myselfshravan/AI-Meal-Planner/actions/workflows/ci.yml)
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://ai-meal-planner.streamlit.app)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-## Demo
+### ▶ [Try it live](https://ai-meal-planner.streamlit.app)
 
-![image](https://github.com/myselfshravan/AI-Meal-Planner/assets/71520844/b33ba708-ded4-467d-8e0a-68f5e47e4b80)
-![image](https://github.com/myselfshravan/AI-Meal-Planner/assets/71520844/5d1d86ed-d7f5-46a0-9dfe-42b2d43bae90)
-![image](https://github.com/myselfshravan/AI-Meal-Planner/assets/71520844/895511ea-7e07-4c6c-827b-2fa948f47623)
+![Meal planner input](https://github.com/myselfshravan/AI-Meal-Planner/assets/71520844/b33ba708-ded4-467d-8e0a-68f5e47e4b80)
+![Calorie baskets](https://github.com/myselfshravan/AI-Meal-Planner/assets/71520844/5d1d86ed-d7f5-46a0-9dfe-42b2d43bae90)
+![Generated dishes](https://github.com/myselfshravan/AI-Meal-Planner/assets/71520844/895511ea-7e07-4c6c-827b-2fa948f47623)
 
-## Features
+## What it does
 
-- Calculates daily calorie needs based on user inputs (age, height, weight, gender)
-- Supports both metric (kg, cm) and imperial (lb, ft + in) units
-- Allows selection of food preferences and allergies/restrictions
-- Generates personalized meal plans (breakfast, lunch, dinner) using knapsack algorithm to optimize calorie targets
-- Creates creative meal names and descriptions using Llama-3 70B AI model
-- Displays detailed nutritional information for each meal
+1. You enter age, height, weight and gender, in **metric or imperial**.
+2. It computes your daily calorie needs with the **Mifflin-St Jeor** equation.
+3. It splits the day into breakfast, lunch and dinner targets.
+4. For each meal, a **0/1 knapsack** picks the ingredient basket that gets closest to the target without going over, from 85 whole foods. Anything you mark as an allergy, restriction or dislike is left out.
+5. **Llama-3.3 70B on Groq** turns each basket into a named dish with a short description and nutrition notes, in about a second.
 
-## Technology
+## Why it's cool
 
-- Python
-- Streamlit for web interface
-- Pandas for data manipulation
-- Llama-3 70B via Groq API for AI text generation
-- Knapsack algorithm for optimal meal planning
+- **The math is exact, the creativity is AI.** LLMs are bad at arithmetic and great at recipes. Here the calorie numbers come from dynamic programming, never from the model, and the model only does what it's good at.
+- **Optimal, not random.** The knapsack is provably the best fit under your target for the given ingredients. No "about 600 kcal, probably".
+- **Fast.** Groq inference means three dishes come back before you finish scrolling.
+- **Tested end to end.** 24 tests cover the planner math and drive the real Streamlit app headlessly (metric, imperial, missing-key paths) on every push.
 
-Add your API key to `.streamlit/secrets.toml`:
+## How it works
 
-```bash
-GROQ_API_KEY="YOUR_API_KEY"
+```mermaid
+flowchart LR
+  U["You: age, height, weight,<br/>gender, foods to avoid"] --> B["Mifflin-St Jeor BMR"]
+  B --> S["Split: breakfast ½ · lunch ⅓ · dinner ⅙"]
+  S --> K["0/1 knapsack per meal<br/>(85 foods, exclusions removed)"]
+  K --> T["Baskets + calorie totals"]
+  T --> L["Llama-3.3 70B on Groq"]
+  L --> D["Named dishes + descriptions<br/>+ nutrition notes"]
 ```
 
-## Meal Planning Algorithm
+All the numbers live in [`planner.py`](planner.py): pure Python, no Streamlit, no network, fully unit-tested.
+The UI is [`streamlit_meal_planner.py`](streamlit_meal_planner.py), the food table is [`data.py`](data.py) and the prompts are in [`prompts.py`](prompts.py).
 
-The app uses the Knapsack algorithm to optimize meal planning:
+## Quickstart
 
-1. Calculates target calories for breakfast (50%), lunch (33%), and dinner (17%) based on BMR
-2. For each meal:
-   - Considers all available food items as potential choices
-   - Optimizes selection to maximize calories while staying under target
-   - Uses dynamic programming to find the optimal combination of items
-   - Returns selected food items and total calories
+```bash
+git clone https://github.com/myselfshravan/AI-Meal-Planner.git
+cd AI-Meal-Planner
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 
-### The Knapsack algorithm ensures optimal food selection to meet calorie targets while considering all possible combinations.
+# Free key from https://console.groq.com — needed only for the dish-generation step
+mkdir -p .streamlit && echo 'GROQ_API_KEY = "gsk_..."' > .streamlit/secrets.toml
+# (or: export GROQ_API_KEY=gsk_...)
 
----
+streamlit run streamlit_meal_planner.py
+```
 
-The app calculates the user's basal metabolic rate (BMR) to determine daily calorie needs. It then uses the Knapsack algorithm to select optimal food combinations for each meal. The selected ingredients are passed to the Llama-3 70B model via Groq API to generate creative meal names and descriptions.
+The calorie target and baskets work without a key. The app tells you if the key is missing when you ask for dishes.
 
-The project demonstrates practical application of AI and optimization algorithms for personalized meal planning. Future enhancements could include user accounts, expanded food database, detailed recipes, and meal prep instructions.
+### Run the tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+## Tech stack
+
+Python 3.11+ · Streamlit · pandas · Groq API (Llama-3.3 70B Versatile) · dynamic programming (0/1 knapsack) · pytest + Streamlit `AppTest` · GitHub Actions.
+
+## Roadmap
+
+- Macro targets (protein, carbs, fat) alongside calories
+- Activity level (TDEE) on top of BMR
+- Portion sizes and recipes with steps
+- Diet presets (vegetarian, vegan, high-protein)
+
+## License
+
+[MIT](LICENSE)
